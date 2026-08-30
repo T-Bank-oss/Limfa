@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUANTUM PHOTIC & VISCERAL DETOX</title>
+    <style>
+        :root {
+            --bg-dark: #030712;
+            --accent-emerald: #10b981;
+            --accent-cyan: #06b6d4;
+            --accent-amber: #f59e0b;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            color: #f3f4f6;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .ui-layer {
+            position: relative;
+            z-index: 10;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 16px 20px;
+            max-width: 500px;
+        }
+
+        h1 {
+            margin: 0 0 4px 0;
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, var(--accent-emerald), var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: #9ca3af;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #059669, #0284c7);
+            border: none;
+            color: white;
+            padding: 14px 24px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+            transition: all 0.3s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 6px 24px rgba(16, 185, 129, 0.5);
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .mode-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #ccc;
+            padding: 8px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+
+        .mode-btn.active {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: var(--accent-emerald);
+            color: var(--accent-emerald);
+        }
+
+        .status {
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: var(--accent-cyan);
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <canvas id="detoxCanvas"></canvas>
+
+    <div class="ui-layer">
+        <div class="glass-panel">
+            <h1>PHOTIC & VISCERAL DETOX ENGINE</h1>
+            <p>Психосоматическая и глимфатическая очищающая система</p>
+            
+            <div class="mode-selector interactive">
+                <button id="modeGlymph" class="mode-btn active" onclick="setMode('glymph')">Глимфатическая (40Гц)</button>
+                <button id="modeVisceral" class="mode-btn" onclick="setMode('visceral')">Висцеральная (55Гц)</button>
+            </div>
+
+            <div id="statusText" class="status">Режим: Ожидание запуска</div>
+        </div>
+
+        <div class="glass-panel interactive" style="align-self: center; margin-bottom: 20px; width: 100%; max-width: 320px;">
+            <button id="startBtn" class="btn">ЗАПУСТИТЬ ДЕТОКС-СЕССИЮ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let audioCtx, oscVisceral, oscBinauralLeft, oscBinauralRight, gainNode;
+    let isRunning = false;
+    let currentMode = 'glymph'; // 'glymph' или 'visceral'
+
+    // --- АУДИО ДВИЖОК ---
+    async function initDetoxAudio() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        gainNode = audioCtx.createGain();
+        gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+
+        if (currentMode === 'glymph') {
+            // Бинауральный ритм 40 Гц (Гамма-стимуляция глимфатической системы)
+            oscBinauralLeft = audioCtx.createOscillator();
+            oscBinauralRight = audioCtx.createOscillator();
+
+            oscBinauralLeft.type = 'sine';
+            oscBinauralRight.type = 'sine';
+
+            oscBinauralLeft.frequency.setValueAtTime(200.0, audioCtx.currentTime);
+            oscBinauralRight.frequency.setValueAtTime(240.0, audioCtx.currentTime); // Сдвиг 40 Гц
+
+            const merger = audioCtx.createChannelMerger(2);
+            oscBinauralLeft.connect(merger, 0, 0);
+            oscBinauralRight.connect(merger, 0, 1);
+            merger.connect(gainNode);
+
+            oscBinauralLeft.start();
+            oscBinauralRight.start();
+        } else {
+            // Висцеральный акустический резонанс 55 Гц (Микровибрация желчеоттока)
+            oscVisceral = audioCtx.createOscillator();
+            oscVisceral.type = 'triangle'; // Богаче низкими гармониками
+            oscVisceral.frequency.setValueAtTime(55.0, audioCtx.currentTime);
+            
+            oscVisceral.connect(gainNode);
+            oscVisceral.start();
+        }
+
+        gainNode.connect(audioCtx.destination);
+        isRunning = true;
+    }
+
+    function stopAudio() {
+        if (audioCtx) {
+            audioCtx.close();
+            isRunning = false;
+        }
+    }
+
+    function setMode(mode) {
+        currentMode = mode;
+        document.getElementById('modeGlymph').classList.toggle('active', mode === 'glymph');
+        document.getElementById('modeVisceral').classList.toggle('active', mode === 'visceral');
+
+        if (mode === 'glymph') {
+            document.getElementById('statusText').innerText = "Режим: Глимфатический (Смотрите в центр экрана)";
+        } else {
+            document.getElementById('statusText').innerText = "Режим: Висцеральный (Приложите телефон к правому боку)";
+        }
+
+        if (isRunning) {
+            stopAudio();
+            initDetoxAudio();
+        }
+    }
+
+    // --- 3D / PHOTIC canvas РЕНДЕРЕР ---
+    const canvas = document.getElementById('detoxCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function drawScene() {
+        const time = Date.now() * 0.001;
+
+        // Эффект 40 Гц световой пульсации (Photic Entrainment) в режиме Glymph
+        if (isRunning && currentMode === 'glymph') {
+            const photicFlicker = Math.sin(2 * Math.PI * 40 * time) > 0 ? 0.15 : 0.02;
+            ctx.fillStyle = `rgba(16, 185, 129, ${photicFlicker})`;
+        } else {
+            ctx.fillStyle = 'rgba(3, 7, 18, 0.2)';
+        }
+        ctx.fillRect(0, 0, width, height);
+
+        const cx = width / 2;
+        const cy = height / 2;
+
+        // Отрисовка детокс-сакральной геометрии (Цветок Жизни / Спираль)
+        ctx.beginPath();
+        const numRings = currentMode === 'visceral' ? 8 : 12;
+        for (let i = 0; i < 360; i += 10) {
+            const rad = i * Math.PI / 180;
+            const r = 100 + Math.sin(rad * numRings + time * 3) * 30;
+            const x = cx + Math.cos(rad) * r;
+            const y = cy + Math.sin(rad) * r;
+
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = currentMode === 'visceral' ? 'rgba(245, 158, 11, 0.6)' : 'rgba(6, 182, 212, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        requestAnimationFrame(drawScene);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', async () => {
+        if (!isRunning) {
+            await initDetoxAudio();
+            document.getElementById('startBtn').innerText = "ОСТАНОВИТЬ СЕССИЮ";
+            document.getElementById('startBtn').style.background = "linear-gradient(135deg, #ef4444, #991b1b)";
+        } else {
+            stopAudio();
+            document.getElementById('startBtn').innerText = "ЗАПУСТИТЬ ДЕТОКС-СЕССИЮ";
+            document.getElementById('startBtn').style.background = "linear-gradient(135deg, #059669, #0284c7)";
+            document.getElementById('statusText').innerText = "Режим: Сессия завершена";
+        }
+    });
+
+    drawScene();
+</script>
+</body>
+</html>
